@@ -17,11 +17,18 @@ def aggregate_monthly_sales(df: pd.DataFrame) -> pd.DataFrame:
     monthly = df.dropna(subset=["date"]).copy()
     # 月次レポート用に日付をYYYY-MM形式へ丸めて集計する。
     monthly["month"] = monthly["date"].dt.to_period("M").astype(str)
-    return (
+    result = (
         monthly.groupby("month", as_index=False)
         .agg(total_amount=("amount", "sum"), order_count=("amount", "count"))
         .sort_values("month")
     )
+    periods = pd.PeriodIndex(result["month"], freq="M")
+    totals = result.set_index(periods)["total_amount"]
+    previous = totals.reindex(periods - 1).reset_index(drop=True)
+    result["previous_amount"] = previous
+    result["change_amount"] = result["total_amount"] - previous
+    result["change_rate"] = result["change_amount"] / previous.where(previous != 0)
+    return result
 
 
 def aggregate_category_sales(df: pd.DataFrame) -> pd.DataFrame:
@@ -36,7 +43,7 @@ def aggregate_item_sales(df: pd.DataFrame) -> pd.DataFrame:
     return (
         df.groupby("item", as_index=False)
         .agg(total_amount=("amount", "sum"), quantity=("quantity", "sum"), order_count=("amount", "count"))
-        .sort_values("total_amount", ascending=False)
+        .sort_values("total_amount", ascending=False, kind="stable")
         .reset_index(drop=True)
     )
 
