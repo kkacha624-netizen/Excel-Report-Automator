@@ -19,7 +19,7 @@ def test_combined_report(tmp_path, monkeypatch):
     assert wb["Summary"]["B2"].value == 62200
     assert wb["Summary"]["B3"].value == 13
     assert [c.value for c in wb["Monthly_Summary"]["B"][1:]] == [24000, 17400, 20700, 100]
-    assert len(wb["Summary"]._charts) == 1
+    assert len(wb["Summary"]._charts) == 2
     assert wb["Raw_Data"].max_row == 14
 
 
@@ -56,7 +56,7 @@ def test_invalid_values_are_distinct_from_blanks(tmp_path, monkeypatch):
     assert checks["missing_values"] == ("WARNING", 1)
     assert wb.active.title == "Summary"
     assert wb.active["B2"].value == 600
-    assert list(wb["Monthly_Summary"].values)[1:] == [
+    assert [row[:3] for row in list(wb["Monthly_Summary"].values)[1:]] == [
         ("2026-01", 100, 1), ("2026-02", 200, 1)
     ]
 
@@ -70,7 +70,12 @@ def test_default_report_matches_readme(tmp_path, monkeypatch):
     assert wb.active.title == "Summary"
     assert wb.active["B2"].value == 62100
     assert wb.active["B3"].value == 12
-    assert list(wb["Monthly_Summary"].values)[1:] == [
+    monthly = wb["Monthly_Summary"]
+    assert monthly["D2"].value is None
+    assert monthly["E3"].value == -6600
+    assert monthly["F3"].value == pytest.approx(-0.275)
+    assert "%" in monthly["F3"].number_format
+    assert [row[:3] for row in list(wb["Monthly_Summary"].values)[1:]] == [
         ("2026-01", 24000, 5),
         ("2026-02", 17400, 4),
         ("2026-03", 20700, 3),
@@ -126,3 +131,13 @@ def test_details_preserve_source_and_literal_text(tmp_path):
     assert sum(r[-1] for r in list(wb["Data_Check"].values)[1:]) == len(rows)
     assert wb["Raw_Data"]["B15"].data_type == "s"
     assert wb["Error_Details"]["D3"].data_type == "s"
+
+
+def test_ranking_is_limited_to_ten(tmp_path):
+    source = tmp_path / "sales.csv"
+    source.write_text("date,item,category,quantity,unit_price,amount,region\n" +
+                      "".join(f"2026-01-01,A{i},B,1,{i},{i},C\n" for i in range(12)))
+    wb = load_workbook(app.generate_report([source], tmp_path / "result.xlsx"))
+    assert wb["Item_Summary"]["A2"].value == "A11"
+    assert wb["Item_Summary"].max_row == 13
+    assert wb.active._charts[1].series[0].val.numRef.f.endswith("$B$2:$B$11")
