@@ -32,6 +32,9 @@ def _style_sheet(ws) -> None:
         column_letter = get_column_letter(column_cells[0].column)
         header = str(column_cells[0].value or "")
         for cell in column_cells:
+            # 入力文字列をExcel数式として実行させない。
+            if cell.data_type in {"f", "e"}:
+                cell.data_type = "s"
             value = "" if cell.value is None else str(cell.value)
             max_length = max(max_length, len(value))
             if header in MONEY_COLUMNS and isinstance(cell.value, (int, float)):
@@ -55,6 +58,7 @@ def write_report(
     item_summary: pd.DataFrame,
     data_check: pd.DataFrame,
     raw_data: pd.DataFrame,
+    error_details: pd.DataFrame,
 ) -> Path:
     """Create the Excel report workbook."""
     output = Path(output_path)
@@ -90,6 +94,7 @@ def write_report(
         "Category_Summary": category_summary,
         "Item_Summary": item_summary,
         "Data_Check": data_check,
+        "Error_Details": error_details,
         "Raw_Data": raw_data,
     }
     for sheet_name, dataframe in sheets.items():

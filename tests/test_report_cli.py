@@ -110,3 +110,19 @@ def test_bad_workbook_and_empty_folder(tmp_path):
     (tmp_path / "bad.xlsx").write_bytes(b"bad")
     with pytest.raises(ValueError, match="bad.xlsx"):
         app.generate_report([tmp_path], output)
+
+
+def test_details_preserve_source_and_literal_text(tmp_path):
+    source = tmp_path / "bad.csv"
+    source.write_text(
+        "date,item,category,quantity,unit_price,amount,region\n"
+        "2026-01-01,A,B,1,10,10,東京\n"
+        "不明,=1+1,B,-3,10,=1+2,東京\n", encoding="utf-8")
+    wb = load_workbook(app.generate_report([app.DATA_FILE, source], tmp_path / "out.xlsx"))
+    rows = list(wb["Error_Details"].values)[1:]
+    assert {r[:4] for r in rows} == {
+        ("bad.csv", 3, "date", "不明"), ("bad.csv", 3, "amount", "=1+2"),
+        ("bad.csv", 3, "quantity", -3)}
+    assert sum(r[-1] for r in list(wb["Data_Check"].values)[1:]) == len(rows)
+    assert wb["Raw_Data"]["B15"].data_type == "s"
+    assert wb["Error_Details"]["D3"].data_type == "s"
