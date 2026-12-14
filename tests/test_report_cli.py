@@ -75,3 +75,38 @@ def test_default_report_matches_readme(tmp_path, monkeypatch):
         ("2026-02", 17400, 4),
         ("2026-03", 20700, 3),
     ]
+
+
+def test_directory_and_duplicate_paths(tmp_path, caplog):
+    folder = tmp_path / "inputs"
+    folder.mkdir()
+    source = folder / "sales.CSV"
+    source.write_bytes(app.DATA_FILE.read_bytes())
+    (folder / "~$lock.xlsx").touch()
+    (folder / "notes.txt").touch()
+    caplog.set_level("INFO")
+    result = app.generate_report([folder, source], tmp_path / "out.xlsx")
+    assert load_workbook(result).active["B3"].value == 12
+    assert "生成完了" in caplog.text
+
+
+def test_failed_save_keeps_previous_output(tmp_path, monkeypatch):
+    def fail(**kwargs):
+        raise PermissionError("locked")
+
+    output = tmp_path / "report.xlsx"
+    output.write_bytes(b"old")
+    monkeypatch.setattr(app, "write_report", fail)
+    with pytest.raises(PermissionError):
+        app.generate_report([app.DATA_FILE], output)
+    assert output.read_bytes() == b"old"
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_bad_workbook_and_empty_folder(tmp_path):
+    output = tmp_path / "report.xlsx"
+    with pytest.raises(ValueError, match="対象ファイル"):
+        app.generate_report([tmp_path], output)
+    (tmp_path / "bad.xlsx").write_bytes(b"bad")
+    with pytest.raises(ValueError, match="bad.xlsx"):
+        app.generate_report([tmp_path], output)
