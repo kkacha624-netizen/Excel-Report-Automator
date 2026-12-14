@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 outputs/*.xlsx
 !outputs/.gitkeep
+*.log
