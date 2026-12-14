@@ -6,7 +6,7 @@ def normalize_sales_data(df: pd.DataFrame) -> pd.DataFrame:
     normalized = df.copy()
     # 集計やExcel出力で扱いやすいよう、日付と数値列を先に型変換する。
     if "date" in normalized.columns:
-        normalized["date"] = pd.to_datetime(normalized["date"], errors="coerce")
+        normalized["date"] = pd.to_datetime(normalized["date"], format="mixed", errors="coerce")
     for column in ("quantity", "unit_price", "amount"):
         if column in normalized.columns:
             normalized[column] = pd.to_numeric(normalized[column], errors="coerce")
@@ -14,7 +14,7 @@ def normalize_sales_data(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def aggregate_monthly_sales(df: pd.DataFrame) -> pd.DataFrame:
-    monthly = df.copy()
+    monthly = df.dropna(subset=["date"]).copy()
     # 月次レポート用に日付をYYYY-MM形式へ丸めて集計する。
     monthly["month"] = monthly["date"].dt.to_period("M").astype(str)
     return (

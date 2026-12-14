@@ -13,7 +13,7 @@ def _result(check_name: str, status: str, message: str, count: int) -> dict[str,
 
 
 def validate_data(df: pd.DataFrame, high_amount_threshold: float = 1_000_000) -> pd.DataFrame:
-    """Validate normalized sales data and return check results."""
+    """Validate mapped sales data and return check results."""
     results: list[dict[str, object]] = []
 
     # 必須列不足は後続の集計に直結するためERRORとして扱う。
@@ -29,7 +29,7 @@ def validate_data(df: pd.DataFrame, high_amount_threshold: float = 1_000_000) ->
 
     if "date" in df.columns:
         # 変換できない日付だけを検出し、空欄は欠損値チェック側で数える。
-        invalid_dates = pd.to_datetime(df["date"], errors="coerce").isna() & df["date"].notna()
+        invalid_dates = pd.to_datetime(df["date"], format="mixed", errors="coerce").isna() & df["date"].notna()
         results.append(
             _result(
                 "invalid_date",
