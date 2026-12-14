@@ -14,7 +14,7 @@ def load_csv(path: str | Path) -> pd.DataFrame:
     # 日本語業務CSVでよく使われる文字コードを順番に試す。
     for encoding in ENCODINGS:
         try:
-            return pd.read_csv(csv_path, encoding=encoding)
+            return pd.read_csv(csv_path, encoding=encoding, skip_blank_lines=False)
         except UnicodeDecodeError as exc:
             errors.append(f"{encoding}: {exc}")
 

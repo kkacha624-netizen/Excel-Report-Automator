@@ -17,7 +17,7 @@ from src.column_mapper import REQUIRED_COLUMNS, load_mapping, map_columns
 from src.comment_generator import generate_summary_comments
 from src.loader import load_files
 from src.report_writer import write_report
-from src.validator import validate_data
+from src.validator import inspect_data
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -58,6 +58,7 @@ def generate_report(inputs: list[Path], output: Path) -> Path:
     input_files = collect_inputs(inputs, output)
     mapping = load_mapping(MAPPING_FILE)
     frames = []
+    sources = []
     for path in input_files:
         logger.info("読み込み: %s", path.name)
         try:
@@ -70,9 +71,10 @@ def generate_report(inputs: list[Path], output: Path) -> Path:
         if frame.columns.has_duplicates:
             raise ValueError(f"{path}: 変換後の列名が重複しています")
         frames.append(frame)
+        sources.extend((path.name, i) for i in range(2, len(frame) + 2))
     mapped_df = pd.concat(frames, ignore_index=True)
     # 型変換で不正値が欠損値に変わる前に検査する。
-    data_check = validate_data(mapped_df)
+    data_check, details = inspect_data(mapped_df, sources)
     normalized_df = normalize_sales_data(mapped_df)
 
     # 整形済みデータから集計表、Summary用コメントを作成する。
@@ -96,6 +98,7 @@ def generate_report(inputs: list[Path], output: Path) -> Path:
             category_summary=category_summary,
             item_summary=item_summary,
             data_check=data_check,
+            error_details=details,
             raw_data=normalized_df,
         )
         temp.replace(output)
